@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend RAG Test</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .container {
+            border: 1px solid #ccc;
+            padding: 2rem;
+            border-radius: 10px;
+            background: #f9f9f9;
+        }
+
+        .chat-box {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            background: white;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 5px;
+            max-width: 80%;
+        }
+
+        .user {
+            background: #e3f2fd;
+            color: #0d47a1;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .bot {
+            background: #e8f5e9;
+            color: #1b5e20;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #218838;
+        }
+
+        .loading {
+            color: #888;
+            font-style: italic;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>🤖 VaCaPay Backend Test</h2>
+        <div class="chat-box" id="chatBox">
+            <div class="message bot">System ready! Ask a question about the PDF.</div>
+        </div>
+        <div class="input-group">
+            <input type="text" id="userInput" placeholder="Type your question here..." onkeypress="handleEnter(event)">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const chatBox = document.getElementById('chatBox');
+            const question = input.value.trim();
+
+            if (!question) return;
+
+            // 1. Add User Message
+            chatBox.innerHTML += `<div class="message user">${question}</div>`;
+            input.value = '';
+
+            // 2. Add Loading Indicator
+            const loadingId = 'loading-' + Date.now();
+            chatBox.innerHTML += `<div id="${loadingId}" class="message bot loading">Thinking...</div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                // 3. Send to Python Backend
+                const response = await fetch('http://localhost:8000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+
+                // 4. Remove Loading and Show Answer
+                document.getElementById(loadingId).remove();
+                chatBox.innerHTML += `<div class="message bot">${data.answer}</div>`;
+
+                // Optional: Show sources if available
+                if (data.sources && data.sources.length > 0) {
+                    chatBox.innerHTML += `<div class="message bot" style="font-size:0.8rem; color:#666;">Source: Page(s) ${data.sources.join(', ')}</div>`;
+                }
+
+            } catch (error) {
+                document.getElementById(loadingId).innerText = "Error: Could not connect to backend.";
+                console.error(error);
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+    </script>
+
+</body>
+
+</html>
